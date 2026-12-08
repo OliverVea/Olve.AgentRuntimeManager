@@ -44,7 +44,7 @@ ARM ──unix socket──▶ olve-arm-supervisor (one per session) ──stdio
   launch request. The supervisor never composes flags, so the lockdown stays in one place (plus
   its twin in `.pipelines/scripts/claude-code.sh`, unchanged). The supervisor itself is started
   with an empty environment (it gets the agent's env as data), so it holds none of ARM's secrets
-  (OTel client secret, etc.).
+  (the Claude Code token, etc.).
 - **One writer per file.** ARM stops writing `output.jsonl`/`stderr.log`; it only reads them.
 
 ## Who ends the turn while ARM is away

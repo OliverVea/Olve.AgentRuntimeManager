@@ -70,17 +70,20 @@ don't re-derive it. See [README.md](README.md#deployment-gitops) for the full wr
 
 **Homelab deploy gotchas** (each bit us on a real deploy; all validated against Olve.Pipelines):
 
-- **OTLP OAuth (prod only).** `otel-beta.ovea.pro` is **unauthenticated** (Tailscale) — beta clears
-  `OpenTelemetry__OAuth2__TokenUrl`/`ClientId` or the app crashes at startup. Prod OTLP auths as the
-  shared **`otel`** client, so its secret is the `authentik-oidc-secrets` key **`otel-client-secret`**
-  (NOT `<app>-client-secret` — a different client → `invalid_grant`).
-- **Authentik CA.** Outbound HTTPS to `*.ovea.pro` (prod OTLP OAuth, JWKS, OpenBao) needs the
+- **Telemetry.** Beta exports to `otel-beta.ovea.pro`, which is **unauthenticated** (Tailscale). Prod
+  exports nothing (no `OpenTelemetry__Endpoint`; the owner turned prod traces off, 2026-12-09). An
+  empty endpoint is off too, never a crash (see `TelemetryConfiguration`).
+- **Allow-list.** `Auth__Allow__*` in `env.{beta,prod}` says who gets in besides holding a valid
+  token; a valid token outside it is a 403 whose log line names its subject. The beta check's
+  machine client is listed by `sub`. When the authority moves to central Dex, drop the Authentik
+  names (`oliver`, `akadmin`) and Authentik subjects in the same change (keep `olve-arm-check`): on
+  Dex with GitHub anyone can sign in.
+- **Authentik CA.** Outbound HTTPS to `*.ovea.pro` (JWKS, OpenBao) needs the
   Authentik CA; `vm-deploy.sh` installs it in the VM from the shared `authentik-ca` configMap
   (`auth-prod-ca.crt`/`auth-beta-ca.crt`).
 - **Routing.** Routes live in `Olve.Homelab`'s `values-{beta,prod}.yaml` `apps:` list (`arm-beta.ovea.pro`,
   `arm-private.ovea.pro`, Tailscale-private, `hostEndpoint` → the host relay). Pods can't open
   new connections into libvirt's NAT network, hence the relay.
-- **Telemetry auth is opt-in, never fatal** — empty OAuth2 config disables it (see `TelemetryConfiguration`).
 
 ## References
 

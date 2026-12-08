@@ -65,12 +65,15 @@ token (unless `--token`/`ARM_TOKEN` is given) and refresh it when it has expired
 `arm logout` forgets it.
 
 - **Browser** (default): authorization code with PKCE, redirected to a listener on
-  `http://127.0.0.1:<random port>/callback`. The URL is printed too, in case no browser opens.
+  `http://127.0.0.1:<port>/callback` on the first free port of 48690-48694. The URL is printed too,
+  in case no browser opens.
 - **Device code** (`--device`; the default over SSH or without a display): open the printed URL
   on any device, approve, and the CLI picks up the token.
 
-The server's OIDC client must allow both: a loopback redirect
-(`^http://(127\.0\.0\.1|localhost):[0-9]+/callback$`, regex) and the device code grant.
+The server's OIDC client must allow both: the loopback redirects
+`http://127.0.0.1:48690/callback` to `http://127.0.0.1:48694/callback` (central Dex's `olve-cli`
+client lists exactly these; Authentik's `olve-arm-spa` allows them with a regex) and the device
+code grant.
 
 ## Defaults
 

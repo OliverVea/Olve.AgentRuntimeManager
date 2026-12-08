@@ -1,5 +1,4 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer, type Server } from "node:http";
 import { authConfigGet } from "@arm/client";
 import { unwrap } from "../api";
 import {
@@ -22,9 +21,13 @@ import { UsageError } from "../errors";
 import type { CommandContext, CommandGroup } from "../registry";
 
 /**
- * Browser flow: authorization code + PKCE with the redirect to a loopback listener on a random
- * port (the Authentik client allows `http://127.0.0.1:<port>/callback`).
+ * The loopback redirects `arm login` uses, the first one free. Fixed ports, because Dex matches
+ * redirect URIs exactly (no regex): they are central Dex's shared `olve-cli` client's
+ * (`http://127.0.0.1:48690-48694/callback`). Authentik's `olve-arm-spa` regex allows them too.
  */
+export const LOOPBACK_PORTS = [48690, 48691, 48692, 48693, 48694];
+
+/** Browser flow: authorization code + PKCE with the redirect to a loopback listener. */
 async function browserFlow(ctx: CommandContext, discovery: Discovery, clientId: string): Promise<TokenSet> {
   const verifier = createCodeVerifier();
   const state = createState();
@@ -64,14 +67,11 @@ async function browserFlow(ctx: CommandContext, discovery: Discovery, clientId: 
     resolveCode(received);
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
+  const port = await listen(server);
   const onAbort = () => rejectCode(new LoginError("login cancelled"));
   ctx.signal.addEventListener("abort", onAbort);
   try {
-    const redirectUri = `http://127.0.0.1:${(server.address() as AddressInfo).port}/callback`;
+    const redirectUri = `http://127.0.0.1:${port}/callback`;
     const url = authorizeUrl(discovery, clientId, redirectUri, codeChallenge(verifier), state);
     ctx.stderr("Opening your browser to log in. If it doesn't open, visit:");
     ctx.stderr("");
@@ -84,6 +84,21 @@ async function browserFlow(ctx: CommandContext, discovery: Discovery, clientId: 
     ctx.signal.removeEventListener("abort", onAbort);
     server.close();
   }
+}
+
+async function listen(server: Server): Promise<number> {
+  for (const port of LOOPBACK_PORTS) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const onError = () => resolve(false);
+      server.once("error", onError);
+      server.listen(port, "127.0.0.1", () => {
+        server.removeListener("error", onError);
+        resolve(true);
+      });
+    });
+    if (ok) return port;
+  }
+  throw new LoginError(`could not listen on any of the loopback ports ${LOOPBACK_PORTS.join(", ")}; use --device`);
 }
 
 /** Device flow (RFC 8628), for SSH and headless machines: open a URL anywhere, approve, done. */

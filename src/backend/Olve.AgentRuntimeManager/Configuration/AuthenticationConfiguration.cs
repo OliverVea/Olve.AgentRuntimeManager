@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Olve.AgentRuntimeManager.Configuration;
@@ -106,11 +107,31 @@ public static class AuthenticationConfiguration
                 };
             });
 
+        // A valid token is not enough once the identity provider lets anyone sign in (Dex with GitHub):
+        // Auth:Allow limits who gets in. Empty lets every valid token in.
+        var allow = AuthAllowList.From(builder.Configuration);
+        var signedIn = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireAssertion(ctx => allow.Allows(ctx.User) || Refused(ctx))
+            .Build();
+
         builder.Services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(
-                new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
-                    .RequireAuthenticatedUser()
-                    .Build());
+            .SetDefaultPolicy(signedIn)
+            .SetFallbackPolicy(signedIn);
+    }
+
+    // A valid token outside Auth:Allow answers 403. Logs the stable subject id, so an admin can put it in
+    // Auth:Allow:Subjects.
+    private static bool Refused(AuthorizationHandlerContext ctx)
+    {
+        if (ctx.User.Identity?.IsAuthenticated == true && ctx.Resource is HttpContext http)
+        {
+            http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Olve.AgentRuntimeManager.Auth")
+                .LogWarning("Refused '{Username}' (subject '{Subject}'): not in Auth:Allow",
+                    ctx.User.FindFirst("preferred_username")?.Value, AuthAllowList.Subject(ctx.User));
+        }
+
+        return false;
     }
 
     public static void MapAuthentication(this WebApplication app)

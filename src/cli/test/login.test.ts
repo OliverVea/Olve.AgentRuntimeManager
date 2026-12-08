@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,7 +70,7 @@ describe("arm login (browser)", () => {
     const authorize = b.opened[0]!;
     expect(authorize.searchParams.get("client_id")).toBe("arm-spa");
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(authorize.searchParams.get("redirect_uri")).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/callback$/);
+    expect(authorize.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:48690/callback");
 
     const exchange = new URLSearchParams(f.requests.find((q) => q.url === tokenEndpoint)!.body as string);
     expect(exchange.get("grant_type")).toBe("authorization_code");
@@ -86,6 +87,24 @@ describe("arm login (browser)", () => {
     });
     expect(statSync(join(home, "credentials.json")).mode & 0o777).toBe(0o600);
     expect(readJson("config.json").url).toBe(server);
+  });
+
+  // Catches: a redirect on a port the IdP doesn't list (Dex matches redirect URIs exactly), or a
+  // login that gives up while a later fixed port is free.
+  test("takes the next fixed loopback port when the first is busy", async () => {
+    const busy = createServer();
+    await new Promise<void>((resolve) => busy.listen(48690, "127.0.0.1", resolve));
+    try {
+      const f = provider(() => ({ body: { access_token: "at-1", refresh_token: "rt-1", expires_in: 300 } }));
+      const b = browser((state) => ({ code: "the-code", state }));
+
+      const r = await runCli(["login"], { env: env(), fetch: f.fetch, openBrowser: b.open, now: () => new Date("2026-09-26T10:00:00Z") });
+
+      expect(r.code).toBe(0);
+      expect(b.opened[0]!.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:48691/callback");
+    } finally {
+      busy.close();
+    }
   });
 
   test("a denied login in the browser is an error, and nothing is saved", async () => {

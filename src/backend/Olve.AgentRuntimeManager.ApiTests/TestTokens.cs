@@ -11,7 +11,10 @@ namespace Olve.AgentRuntimeManager.ApiTests;
 /// </summary>
 public sealed record TestTokens(string SigningKey, string Issuer, string Audience)
 {
-    public string Mint()
+    public string Mint() => Mint([]);
+
+    /// <summary>A token that also carries <paramref name="claims"/> (e.g. <c>preferred_username</c>, <c>sub</c>).</summary>
+    public string Mint(params (string Type, string Value)[] claims)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey));
         var descriptor = new SecurityTokenDescriptor
@@ -20,7 +23,7 @@ public sealed record TestTokens(string SigningKey, string Issuer, string Audienc
             Audience = Audience,
             Expires = DateTime.UtcNow.AddMinutes(5),
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
-            Subject = new ClaimsIdentity([new Claim(ClaimTypes.Name, "api-test-user")]),
+            Subject = new ClaimsIdentity([new Claim(ClaimTypes.Name, "api-test-user"), .. claims.Select(c => new Claim(c.Type, c.Value))]),
         };
 
         return new JsonWebTokenHandler().CreateToken(descriptor);

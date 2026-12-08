@@ -327,7 +327,8 @@ Sources in priority order (highest wins):
 | `Auth:Authority` | `https://auth.ovea.pro/...` | OIDC authority (Authentik) |
 | `Auth:Audience` | `olve-arm` | JWT audience |
 | `Auth:SigningKey` | _(null)_ | Local HS256 key (bypasses OIDC, for dev) |
-| `OpenTelemetry:Endpoint` | `https://otel.ovea.pro` | OTLP endpoint (null = disabled) |
+| `Auth:Allow:Users` / `Subjects` / `Orgs` / `Emails` | _(empty: any valid token)_ | Who may use the API: logins (`preferred_username`), exact `sub`s, `groups` orgs (`org` or `org:team`), verified emails; anyone else signed in gets 403 |
+| `OpenTelemetry:Endpoint` | _(none: off)_ | OTLP endpoint; empty = off |
 | `ConnectionStrings:Arm` | _(a file in the user's local data folder)_ | The SQLite database, e.g. `Data Source=/var/lib/olve-arm/arm.db` |
 | `Events:HeartbeatInterval` | `00:00:30` | Heartbeat period of `GET /api/events` connections |
 | `Events:ReplayCapacity` | `1000` | Recent events kept for `Last-Event-ID` replay (and how far a connection may lag) |
