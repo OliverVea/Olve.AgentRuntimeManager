@@ -39,9 +39,9 @@ fi
 
 case "$ENV_NAME" in
   beta) NAME=olve-arm-beta; MAC=52:54:00:a7:00:50; IP=192.168.122.50; RELAY_PORT=18792
-        NAMESPACE=apps-beta; CA_KEY=auth-beta-ca.crt; MEMORY=4096; CPUS=2 ;;
+        MEMORY=4096; CPUS=2 ;;
   prod) NAME=olve-arm-prod; MAC=52:54:00:a7:00:51; IP=192.168.122.51; RELAY_PORT=18791
-        NAMESPACE=apps; CA_KEY=auth-prod-ca.crt; MEMORY=8192; CPUS=4 ;;
+        MEMORY=8192; CPUS=4 ;;
   *) echo "unknown environment: $ENV_NAME" >&2; exit 2 ;;
 esac
 RELAY_IP=100.100.117.17   # the node's Tailscale IP (same pattern as agent-of-empires)
@@ -158,7 +158,6 @@ write_env() {
   else
     log "no Claude Code token: claude sessions will fail to log in"
   fi
-  kubectl -n "$NAMESPACE" get configmap authentik-ca -o jsonpath="{.data.${CA_KEY//./\\.}}" > "$WORK/authentik-ca.crt"
 }
 
 install_release() {
@@ -167,15 +166,13 @@ install_release() {
   local stage
   stage=$(vm_stage)
   scp -q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-    "$WORK/app.tgz" "$WORK/env" "$WORK/authentik-ca.crt" "$HERE/olve-arm.service" "arm@$IP:$stage/"
+    "$WORK/app.tgz" "$WORK/env" "$HERE/olve-arm.service" "arm@$IP:$stage/"
   $SSH_VM "set -e
     rel=/opt/olve-arm/releases/$VERSION
     rm -rf \$rel && mkdir -p \$rel && tar -C \$rel -xzf $stage/app.tgz
     [ -z '$CLAUDE_VERSION' ] || ln -sfn /opt/olve-arm/claude/$CLAUDE_VERSION/claude \$rel/claude
     ln -sfn \$rel /opt/olve-arm/current
     sudo install -m 0600 -o arm $stage/env /etc/olve-arm/env
-    sudo install -m 0644 $stage/authentik-ca.crt /usr/local/share/ca-certificates/authentik-ca.crt
-    sudo update-ca-certificates >/dev/null
     sudo install -m 0644 $stage/olve-arm.service /etc/systemd/system/olve-arm.service
     sudo systemctl daemon-reload
     sudo systemctl enable olve-arm >/dev/null 2>&1
