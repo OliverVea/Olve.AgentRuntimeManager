@@ -301,7 +301,7 @@ the image tarball and `src/deploy/vm/` to the host and runs `vm-deploy.sh`, whic
 **Routing** lives in [`Olve.Homelab`](https://github.com/OliverVea/Olve.Homelab): `arm-beta.ovea.pro`
 and `arm-private.ovea.pro` (Tailscale-private) use `hostEndpoint` to target the relay — pods
 can't open new connections into libvirt's NAT network directly. Authentik applications `olve-arm`
-and `olve-arm-spa` are defined in `Olve.Authentik`.
+and `olve-arm-spa` were defined in `Olve.Authentik` (now `Olve.Auth`, central Dex only; ARM is decommissioned).
 
 Inspect runs, jobs, and logs with the **`pl` CLI** (`pl pipeline list`, `pl job logs <id>`,
 `pl binding status <id>`). The [`ovea-olve-pipelines`](https://github.com/OliverVea/Olve.Pipelines)

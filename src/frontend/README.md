@@ -121,7 +121,7 @@ Login is a hand-rolled, dependency-free **Authorization Code + PKCE** flow in
 
 The SPA authenticates as a **public** (PKCE, no secret) client, separate from the confidential
 client used for machine/CI tokens. In the homelab this is declared as an Authentik **blueprint**
-in [`Olve.Authentik`](https://github.com/OliverVea/Olve.Authentik) (GitOps — not created by hand)
+in [`Olve.Authentik`](https://github.com/OliverVea/Olve.Auth) (now `Olve.Auth`, central Dex only) (GitOps — not created by hand)
 as `olve-arm-spa`, alongside the existing `olve-arm` provider. The provider:
 
 - **Client type:** Public. **Client ID:** `olve-arm-spa` (matches `Auth__Frontend__ClientId`).
